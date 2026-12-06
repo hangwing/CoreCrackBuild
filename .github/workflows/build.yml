@@ -176,10 +176,7 @@ static void initialize_crack() {
 }
 CODEEOF
 
-        clang -arch arm64e -shared -o CoreCrack.dylib CoreCrack.dylib.c \
-          -framework Foundation -framework UIKit -framework CydiaSubstrate \
-          -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
-          -miphoneos-version-min=17.0 -fobjc-arc
+        clang -arch arm64e -shared -o CoreCrack.dylib CoreCrack.dylib.c           -framework Foundation -framework UIKit -framework CydiaSubstrate           -isysroot $(xcrun --sdk iphoneos --show-sdk-path)           -miphoneos-version-min=17.0 -fobjc-arc
         file CoreCrack.dylib
 
     - name: Extract IPA
