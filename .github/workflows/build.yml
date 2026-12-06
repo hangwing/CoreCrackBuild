@@ -1,0 +1,56 @@
+name: Build CoreCrack IPA (TrollStore Ready)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install dependencies
+        run: |
+          brew install ldid
+          git clone https://github.com/Tyilo/insert_dylib
+          cd insert_dylib && make && sudo cp insert_dylib /usr/local/bin/
+
+      - name: Compile CoreCrack.dylib
+        run: |
+          clang -arch arm64e -shared -o CoreCrack.dylib CoreCrack.dylib.c             -framework Foundation -framework UIKit -framework CydiaSubstrate             -isysroot              -miphoneos-version-min=17.0 -fobjc-arc
+          file CoreCrack.dylib
+
+      - name: Extract IPA
+        run: |
+          unzip -q Core冰学2.1优化掉效果.ipa -d Payload
+
+      - name: Inject dylib
+        run: |
+          insert_dylib --inplace --weak @executable_path/Frameworks/CoreCrack.dylib Payload/Core.app/Core
+          mkdir -p Payload/Core.app/Frameworks
+          cp CoreCrack.dylib Payload/Core.app/Frameworks/
+
+      - name: Ad-hoc sign with ldid (TrollStore compatible)
+        run: |
+          rm -rf Payload/Core.app/_CodeSignature
+          rm -f Payload/Core.app/embedded.mobileprovision
+          find Payload -type f -perm +111 -exec ldid -S {} \;
+          ldid -S Payload/Core.app/Frameworks/CoreCrack.dylib
+          ldid -S Payload/Core.app/Core
+
+      - name: Package IPA
+        run: |
+          cd Payload && zip -r ../Core冰学2.1_TrollStore.ipa . && cd ..
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Core冰学2.1_TrollStore
+          path: Core冰学2.1_TrollStore.ipa
+          retention-days: 7
