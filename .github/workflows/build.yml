@@ -1,0 +1,111 @@
+name: Build & Sign IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Build configuration'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Debug
+          - Release
+
+jobs:
+  build:
+    name: Build IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '15.4'
+
+      - name: Install dependencies
+        run: |
+          brew install cocoapods carthage || true
+          pod --version
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build project
+        run: |
+          # 这里替换为实际的构建命令
+          # xcodebuild -workspace YourProject.xcworkspace -scheme YourScheme -configuration Release -archivePath build/YourApp.xcarchive archive
+          # xcodebuild -exportArchive -archivePath build/YourApp.xcarchive -exportPath build/Export -exportOptionsPlist ExportOptions.plist
+          echo "请配置实际的 xcodebuild 命令"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipa-build
+          path: |
+            build/Export/*.ipa
+            *.ipa
+          retention-days: 30
+
+      - name: Create Release
+        if: github.event_name == 'workflow_dispatch' && success()
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Build #${{ github.run_number }}"
+          body: |
+            自动构建 IPA
+            - Commit: ${{ github.sha }}
+            - Branch: ${{ github.ref_name }}
+          files: |
+            build/Export/*.ipa
+            *.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sign:
+    name: Sign IPA (Optional)
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    if: github.event_name == 'workflow_dispatch' && inputs.sign == 'true'
+    steps:
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ipa-build
+          path: ipa
+
+      - name: Install codesign tools
+        run: |
+          brew install ldid || true
+
+      - name: Re-sign IPA
+        run: |
+          # 这里配置重签名逻辑
+          # unzip -q ipa/*.ipa -d Payload
+          # codesign -f -s "Apple Development: xxx" --entitlements entitlements.plist Payload/*.app
+          # zip -qr resigned.ipa Payload
+          echo "请配置重签名命令"
+
+      - name: Upload signed IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-ipa
+          path: resigned.ipa
+          retention-days: 30
