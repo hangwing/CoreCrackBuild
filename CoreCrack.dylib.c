@@ -1,7 +1,6 @@
 #include <Foundation/Foundation.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
-#include <substrate.h>
 #include <dispatch/dispatch.h>
 
 extern void _CoreOfflineBootstrap();
