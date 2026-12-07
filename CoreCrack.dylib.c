@@ -3,9 +3,9 @@
 #include <objc/message.h>
 #include <dispatch/dispatch.h>
 
-extern void _CoreOfflineBootstrap();
-extern void _CoreOfflinePrepare();
-extern void _CoreOfflineFinalize();
+extern void CoreOfflineBootstrap();
+extern void CoreOfflinePrepare();
+extern void CoreOfflineFinalize();
 
 static BOOL (*orig_ShenbaoGate_authorized)(id, SEL) = NULL;
 static void (*orig_ShenbaoGate_activate)(id, SEL, id) = NULL;
@@ -108,9 +108,9 @@ __attribute__((constructor))
 static void initialize_crack() {
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         sleep(1);
-        _CoreOfflineBootstrap();
-        _CoreOfflinePrepare();
-        _CoreOfflineFinalize();
+        CoreOfflineBootstrap();
+        CoreOfflinePrepare();
+        CoreOfflineFinalize();
         NSLog(@"[CoreCrack] CoreOffline 初始化完成");
         
         Class ShenbaoGate = objc_getClass("ShenbaoGate");

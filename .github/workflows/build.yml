@@ -21,32 +21,47 @@ jobs:
           git clone https://github.com/Tyilo/insert_dylib
           cd insert_dylib && make && sudo cp insert_dylib /usr/local/bin/
 
-      - name: Compile CoreCrack.dylib
-        run: |
-          clang -arch arm64e -shared -o CoreCrack.dylib CoreCrack.dylib.c             -framework Foundation -framework UIKit -framework CydiaSubstrate             -isysroot              -miphoneos-version-min=17.0 -fobjc-arc
-          file CoreCrack.dylib
-
       - name: Extract IPA
         run: |
-          unzip -q Core冰学2.1优化掉效果.ipa -d Payload
+          mkdir -p build/ipa
+          unzip -q "Core冰学2.1优化掉效果.ipa" -d build/ipa
+          test -f build/ipa/Payload/Core.app/Core
 
-      - name: Inject dylib
+      - name: Compile CoreCrack.dylib
         run: |
-          insert_dylib --inplace --weak @executable_path/Frameworks/CoreCrack.dylib Payload/Core.app/Core
-          mkdir -p Payload/Core.app/Frameworks
-          cp CoreCrack.dylib Payload/Core.app/Frameworks/
+          SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos clang -arch arm64e -dynamiclib \
+            -x objective-c -fobjc-arc -fblocks \
+            -isysroot "$SDKROOT" -miphoneos-version-min=17.0 \
+            CoreCrack.dylib.c -x none \
+            build/ipa/Payload/Core.app/CoreOffline.work.dylib \
+            -framework Foundation -lobjc \
+            -Wl,-install_name,@executable_path/Frameworks/CoreCrack.dylib \
+            -o CoreCrack.dylib
+          file CoreCrack.dylib
 
-      - name: Ad-hoc sign with ldid (TrollStore compatible)
+      - name: Inject load command
         run: |
-          rm -rf Payload/Core.app/_CodeSignature
-          rm -f Payload/Core.app/embedded.mobileprovision
-          find Payload -type f -perm +111 -exec ldid -S {} \;
-          ldid -S Payload/Core.app/Frameworks/CoreCrack.dylib
-          ldid -S Payload/Core.app/Core
+          python3 tools/inject_dylib.py build/ipa/Payload/Core.app/Core build/ipa/Payload/Core.app/Core.injected
+          mv build/ipa/Payload/Core.app/Core.injected build/ipa/Payload/Core.app/Core
+
+      - name: Copy dylib to Frameworks
+        run: |
+          mkdir -p build/ipa/Payload/Core.app/Frameworks
+          cp CoreCrack.dylib build/ipa/Payload/Core.app/Frameworks/
+
+      - name: Ad-hoc sign modified binaries
+        run: |
+          APP="build/ipa/Payload/Core.app"
+          ldid -S "$APP/Frameworks/CoreCrack.dylib"
+          rm -rf "$APP/_CodeSignature"
+          ldid -S "$APP/Core"
 
       - name: Package IPA
         run: |
-          cd Payload && zip -r ../Core冰学2.1_TrollStore.ipa . && cd ..
+          (cd build/ipa && zip -qry ../Core冰学2.1_TrollStore.ipa Payload)
+          unzip -t build/Core冰学2.1_TrollStore.ipa
+          mv build/Core冰学2.1_TrollStore.ipa .
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
